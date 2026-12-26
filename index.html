@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>台灣麵包店地圖</title>
+<meta name="claude:search" content="台灣麵包店互動地圖，已收錄基隆、台北、新北、桃園、新竹，其他縣市以灰色顯示。左側是地圖，旁邊的資訊欄列出地址、分類、Google 地圖連結與網路分享文，可依縣市、歐式、台式、日式、手工酸種等分類搜尋篩選，也能依自己的位置找附近的店。奶油黃搭配深棕色。Bakery map, bread shop finder, store locator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d1410);--ink:light-dark(#2b1a10,#fbeedb);--dim:light-dark(#6d574a,#c5ad9b);--line:light-dark(#e6dcd3,#46352b);--top:light-dark(#ffd047,#5a3b12);--soft:light-dark(#fff3cc,#35251a);--red:light-dark(#c5281c,#ff8a73);
+--sea:light-dark(#cfe4ea,#14242b);--land:light-dark(#fbf8f2,#2a201a);--edge:light-dark(#cbbdb0,#5a483c);--r0:light-dark(#f0a93b,#a8702a);--r1:light-dark(#e2cfa9,#6b533a);--r2:light-dark(#ddd0bd,#5c4a3d);--r3:light-dark(#e6dccd,#4b3c31);
+--g:light-dark(#d4d4d4,#454545);--ge:light-dark(#fff,#6a6a6a);--gt:light-dark(#5c5c5c,#b9b9b9);
+--e:light-dark(#1f5fbf,#7fb1ff);--t:light-dark(#c5281c,#ff8a73);--j:light-dark(#b0358b,#f49ad6);--h:light-dark(#8a5200,#f0b45a);--c:light-dark(#00797a,#5fd0cc);--u:light-dark(#7d6d63,#a8968a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC",sans-serif;overflow:hidden}
+header{background:var(--top);padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+h1{font-size:clamp(22px,3.4vw,32px);line-height:1.1;font-weight:900;margin:0}
+header p{margin:0;font-size:14px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,410px)}
+#map{height:100%;background:var(--sea);font:inherit}
+aside{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line)}
+#f{padding:12px 16px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+#loc{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700;border-radius:8px}
+#msg{margin:0 0 6px;font-size:14px}[hidden]{display:none!important}#back{border-radius:8px}
+.far-me{font-weight:700}.placing #map{cursor:crosshair}
+.you{display:grid;place-items:center;background:var(--ink);color:var(--bg);border:3px solid var(--bg);border-radius:50%;font-weight:900;font-size:14px;box-shadow:0 0 0 2px var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+input[type=search],select{width:100%;height:44px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--edge);border-radius:8px;padding:0 10px}
+#cats{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:1px solid var(--edge);border-radius:22px;min-height:44px;padding:0 12px}
+#cats button{font-size:14px;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 10px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+i.dot{width:11px;height:11px;border-radius:50%;flex:none;display:inline-block}
+.chk{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px}
+.chk label{display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--red)}
+:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+#n{font-size:14px;color:var(--dim)}
+#list{overflow-y:auto;flex:1;margin:0;padding:0;list-style:none;overscroll-behavior:contain}
+#list>li{padding:14px 16px;border-bottom:1px solid var(--line)}
+#list>li.on{background:var(--soft)}
+.name{all:unset;cursor:pointer;font-weight:700;font-size:17px;line-height:1.35}
+.name:hover{text-decoration:underline}.name:focus-visible{outline:3px solid var(--red)}
+.addr{margin:2px 0;font-size:15px}
+.tags{font-size:14px;display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--dim)}
+.tags span{display:flex;align-items:center;gap:5px}
+.posts{margin:8px 0 0;padding:0;list-style:none;font-size:14px}
+.posts li{padding:5px 0;border-top:1px solid var(--line);line-height:1.4}
+.posts small{display:block;color:var(--dim);font-size:13px}
+a{color:var(--red);text-underline-offset:3px}
+.act{display:flex;flex-wrap:wrap;gap:0 16px;font-size:14px;margin-top:6px}
+.act a,.act button{all:unset;cursor:pointer;color:var(--red);text-decoration:underline;text-underline-offset:3px;padding:6px 0}
+.act :focus-visible{outline:3px solid var(--red)}
+#more{margin:16px;width:calc(100% - 32px)}
+details{font-size:13px;padding:8px 16px;border-top:1px solid var(--line);color:var(--dim)}
+summary{cursor:pointer}details p{margin:6px 0}
+.leaflet-container a{color:var(--red)}
+.leaflet-control-attribution{background:var(--bg)!important;color:var(--dim)!important;font-size:13px}
+.leaflet-bar a{background:var(--bg)!important;color:var(--ink)!important;border-color:var(--line)!important}
+.lab{white-space:nowrap;color:var(--dim);font-size:13px;width:0!important;height:0!important;pointer-events:none!important;text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 3px var(--land)}
+.lab span{position:absolute;transform:translate(-50%,-50%)}
+.lab.dist{font-weight:700;font-size:14px}.lab.sta{color:var(--ink);font-weight:500}
+.lab.pin span{transform:translate(16px,-50%);color:var(--ink);font-weight:700}
+#wait{position:absolute;z-index:800;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg);padding:8px 16px;border-radius:8px}
+.lab.far{color:var(--gt);text-shadow:none;font-size:14px}
+#key{position:absolute;z-index:700;left:10px;bottom:28px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+#key span,#key button{background:var(--bg);border:1px solid var(--edge);border-radius:8px;padding:0 12px;min-height:44px;display:flex;align-items:center;gap:6px}#key .dot{background:var(--g);border:1px solid var(--gt)}
+#mapbox{position:relative;min-height:0}
+@media(max-width:680px){#key{left:auto;right:8px;flex-direction:column;align-items:flex-end;gap:4px;font-size:13px}#key span{padding:0 8px;min-height:30px}#key button{padding:0 10px}header p{display:none}main{grid-template-columns:minmax(0,1fr);grid-template-rows:38% minmax(0,1fr)}aside{border:0;overflow-y:auto}#list{overflow:visible;flex:none}#f{padding:10px 16px}}
+</style>
+</head>
+<body>
+<header><h1>台灣麵包店地圖</h1><p>已收錄基隆、台北、新北、桃園、新竹，共 <b id="tot">…</b> 家</p></header>
+<main>
+<div id="mapbox"><div id="map" aria-label="麵包店地圖"></div><div id="key"><span><i class="dot"></i>灰色：尚未收錄</span><button id="all">全台灣</button><button id="north">已收錄地區</button></div><div id="wait" role="status">地圖載入中…</div></div>
+<aside>
+<div id="f">
+<button id="loc">顯示我附近的麵包店</button>
+<div id="near" hidden><p id="msg" role="status"></p><div class="two" id="ctl" hidden><select id="rad" aria-label="附近範圍"><option value="500">500 公尺內</option><option value="1000" selected>1 公里內</option><option value="3000">3 公里內</option><option value="10000">10 公里內</option><option value="0">不限距離</option></select><button id="back">回到我的位置</button></div></div>
+<input type="search" id="q" placeholder="搜尋店名、路名或行政區" aria-label="搜尋店名、路名或行政區">
+<div class="two"><select id="city" aria-label="縣市"><option value="">全部縣市</option><option>基隆市</option><option>台北市</option><option>新北市</option><option>桃園市</option><option>新竹市</option><option>新竹縣</option></select>
+<select id="sort" aria-label="排序"><option value="p">有分享文優先</option><option value="near">離地圖中心最近</option><option value="me" disabled>離我最近</option></select></div>
+<div id="cats" role="group" aria-label="分類"></div>
+<div class="chk"><label><input type="checkbox" id="post">有分享文</label><label><input type="checkbox" id="view">只列地圖範圍內</label></div>
+<div id="n" aria-live="polite"></div>
+</div>
+<ul id="list"></ul>
+<details><summary>資料來源與限制</summary>
+<p>這裡不顯示評分。想看最新評價，請點每家店的「在 Google 地圖開啟」。</p>
+<p>灰色縣市尚未收錄店家，不代表當地沒有麵包店。東沙與南沙未畫出。</p>
+<p>底圖與多數店家來自 © OpenStreetMap 貢獻者（ODbL 授權），部分缺少地址，也可能已經歇業，出發前請先確認。</p>
+<p>你的位置只在這個瀏覽器裡用來計算距離，不會儲存或傳送。距離是直線距離，實際路程會比較長。</p>
+<p>分類依分享文內容或店名推定，看不出來的列為未分類。一家店可以有兩種分類。</p></details>
+</aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const CAT={e:'歐式',t:'台式',j:'日式',h:'手工／酸種',c:'蛋糕西點',u:'未分類'};
+const col=k=>{const s=document.createElement('i');s.style.color=`var(--${k})`;document.body.append(s);const c=getComputedStyle(s).color;s.remove();return c};
+const TW=[[21.85,119.3],[25.4,122.1]],NORTH=[[24.55,120.88],[25.32,122.02]];
+const DONE=[['基隆市',25.12,121.71],['台北市',25.09,121.56],['新北市',24.93,121.66],['桃園市',24.88,121.22],['新竹',24.68,121.13]];
+let me=null,shops=[],base=null,rest=[],far=null,hit=[],shown=40,sel=null,cats=new Set(),layers=[];
+const map=L.map('map',{preferCanvas:true,zoomControl:false,minZoom:6,zoomSnap:.25,maxZoom:18}).setView([23.75,120.95],7.5);
+L.control.zoom({zoomInTitle:'放大',zoomOutTitle:'縮小'}).addTo(map);
+map.attributionControl.setPrefix('').addAttribution('底圖 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 貢獻者');
+for(const [p,z] of [['base',300],['dots',450]]){map.createPane(p).style.zIndex=z}
+const cBase=L.canvas({pane:'base',padding:.3}),cDots=L.canvas({pane:'dots',padding:.3,tolerance:5});
+const labs=L.layerGroup().addTo(map),dots=L.layerGroup().addTo(map);
+$('cats').innerHTML=Object.entries(CAT).map(([k,v])=>`<button id="cat-${k}" data-k="${k}" aria-pressed="false"><i class="dot" style="background:var(--${k})"></i>${v}</button>`).join('');
+const KEY='bakery-map-public';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({q:$('q').value,city:$('city').value,sort:$('sort').value,cats:[...cats],post:$('post').checked,view:$('view').checked}))}catch{}};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k of['q','city','sort'])if(s[k])$(k).value=s[k];if($('sort').selectedOptions[0]?.disabled||!$('sort').value)$('sort').value='p';for(const k of['post','view'])$(k).checked=!!s[k];cats=new Set((s.cats||[]).filter(k=>CAT[k]))}catch{}
+const ck=s=>s.c||'u';
+const dec=a=>{const o=[];let y=0,x=0;for(let i=0;i<a.length;i+=2){y+=a[i];x+=a[i+1];o.push([y/1e5,x/1e5])}return o};
+function paintBase(){
+  layers.forEach(l=>l.remove());layers=[];far?.remove();
+  const o={renderer:cBase,pane:'base',interactive:false},add=l=>{layers.push(l);return l};
+  far=L.polygon(rest.flatMap(c=>c.g),{...o,color:col('ge'),weight:1,fillColor:col('g'),fillOpacity:1}).addTo(map);
+  if(!base)return;
+  add(L.polygon(base.L,{...o,color:col('edge'),weight:1,fillColor:col('land'),fillOpacity:1,smoothFactor:1})).addTo(map);
+  add(L.polyline(base.V,{...o,color:col('sea'),weight:4})).addTo(map);
+  base.R.forEach((r,k)=>add(L.polyline(r,{...o,color:col('r'+k),weight:1})));
+  layers[2].addTo(map);layers[3].addTo(map);zoomed();
+}
+function zoomed(){
+  if(layers.length<6)return;const z=map.getZoom(),w=[[1.5,3,6],[.8,2.5,6],[.5,1.5,5],[.5,1,4]];
+  layers.slice(2).forEach((l,k)=>l.setStyle({weight:w[k][z<12?0:z<15?1:2]}));
+  if(z>=12)layers[4].addTo(map);else layers[4].remove();
+  if(z>=14)layers[5].addTo(map);else layers[5].remove();
+}
+function labels(){
+  labs.clearLayers();const z=map.getZoom(),b=map.getBounds(),used=[];
+  const put=(t,p,c)=>{if(!b.contains(p))return;const q=map.latLngToContainerPoint(p),w=t.length*(c==='pin'?11:14)+8,x=c==='pin'?q.x+w/2:q.x;
+    if(used.some(u=>Math.abs(u[0]-x)<(u[2]+w)/2&&Math.abs(u[1]-q.y)<18))return;used.push([x,q.y,w]);
+    L.marker(p,{interactive:false,keyboard:false,icon:L.divIcon({className:'lab '+c,html:`<span>${esc(t)}</span>`})}).addTo(labs)};
+  if(z>=14)hit.filter(s=>b.contains([s.y,s.x])).slice(0,60).forEach(s=>put(z>=16?s.n:'',[s.y,s.x],'pin'));
+  if(z<=11)rest.forEach(c=>put(c[0],c[1],'far'));
+  if(z<9)DONE.forEach(c=>put(c[0],[c[1],c[2]],'dist'));
+  if(!base)return;
+  if(z>=13)base.stations.forEach(s=>put(s[0].replace(/(車站|站)$/,'')+'站',[s[1],s[2]],'sta'));
+  if(z>=9&&z<14)base.land.forEach(l=>put(l[1],l[2],'dist'));
+  if(z>=15){const seen=new Set();for(const r of base.roads){if(!r[1]||seen.has(r[1]))continue;const m=r.g[r.g.length>>1];if(b.contains(m)){seen.add(r[1]);put(r[1],m,'road')}}}
+}
+function marks(){
+  dots.clearLayers();const z=map.getZoom(),bg=col('bg'),C={};for(const k in CAT)C[k]=col(k);
+  [...hit].reverse().forEach(s=>{const on=s===sel;
+    const m=L.circleMarker([s.y,s.x],{renderer:cDots,pane:'dots',radius:(z<9?2.5:s.p?6:4.5)+(z>=14?2:0)+(on?5:0),color:on?col('ink'):bg,weight:on?3:1,fillColor:C[ck(s)[0]],fillOpacity:s.p||on?1:.8});
+    m.on('click',()=>{if(!placing)pick(s,false)}).bindTooltip(esc(s.n)).addTo(dots)});
+}
+function row(s){
+  const g='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(s.n+' '+(s.a||s.city+s.d));
+  const f='https://www.google.com/search?q='+encodeURIComponent(`${s.n} ${s.d} 麵包 食記`);
+  return `<li data-i="${s.i}"${s===sel?' class="on"':''}><button class="name">${esc(s.n)}</button>
+${me?`<div class="far-me">距離你約 ${km(away(s))}</div>`:''}
+<p class="addr">${s.a?esc(s.a):esc(s.city+s.d)+'（地址待補）'}</p>
+<div class="tags">${[...ck(s)].map(k=>`<span><i class="dot" style="background:var(--${k})"></i>${CAT[k]}</span>`).join('')}${s.w?`<span>${esc(s.w)}</span>`:''}</div>
+${s.p?`<ul class="posts">${s.p.map(p=>`<li><a href="${esc(p[1])}" target="_blank" rel="noopener">${esc(p[0])}</a><small>${esc(p[2])}${p[3]?'，'+esc(p[3].replace('-',' 年 ').replace(/ 0/,' '))+' 月':''}</small></li>`).join('')}</ul>`:''}
+<div class="act"><a href="${g}" target="_blank" rel="noopener">在 Google 地圖開啟</a>${me?`<a href="https://www.google.com/maps/dir/?api=1&destination=${s.y},${s.x}" target="_blank" rel="noopener">規劃路線</a>`:''}<a href="${f}" target="_blank" rel="noopener">搜尋${s.p?'更多':''}食記</a>${s.a?'<button class="cp">複製地址</button>':''}</div></li>`;
+}
+const km=m=>m<1000?`${Math.max(10,Math.round(m/10)*10)} 公尺`:`${(m/1000).toFixed(m<10000?1:0)} 公里`;
+const away=s=>map.distance([s.y,s.x],me);
+function list(){
+  $('n').textContent=`符合 ${hit.length} 家，其中 ${hit.filter(s=>s.p).length} 家有分享文`;
+  $('list').innerHTML=hit.slice(0,shown).map(row).join('')+(hit.length>shown?'<li style="padding:0;border:0"><button id="more">再顯示 40 家</button></li>':'')+(hit.length?'':`<li>${me&&+$('rad').value?'這個範圍內沒有符合的店家。試著放大範圍，或取消一個分類。':'沒有符合的店家。試著取消一個分類，或把地圖拉遠一點。'}</li>`);
+}
+function run(keep){
+  const q=$('q').value.trim().toLowerCase().replace(/臺/g,'台').split(/\s+/),c=$('city').value,b=map.getBounds(),o=map.getCenter(),s0=$('sort').value,R=me?+$('rad').value:0;
+  hit=shops.filter(s=>(!c||s.city===c)&&(!cats.size||[...ck(s)].some(k=>cats.has(k)))&&(!$('post').checked||s.p)&&(!$('view').checked||b.contains([s.y,s.x]))&&(!R||away(s)<=R)&&q.every(w=>s.t.includes(w)));
+  const d=s=>(s.y-o.lat)**2+((s.x-o.lng)*.9)**2;
+  hit.sort(s0==='me'&&me?(a,b)=>away(a)-away(b):s0==='near'?(a,b)=>d(a)-d(b):(a,b)=>(b.p?.length||0)-(a.p?.length||0));
+  if(!keep)shown=40;
+  document.querySelectorAll('#cats button').forEach(e=>e.setAttribute('aria-pressed',cats.has(e.dataset.k)));
+  list();marks();labels();save();
+}
+function pick(s,fly){
+  sel=s;const i=hit.indexOf(s);if(i>=shown)shown=i+10;
+  if(fly){map.setView([s.y,s.x],Math.max(15,map.getZoom()),{animate:false});if(innerWidth<=680)document.querySelector('aside').scrollTop=0}
+  list();marks();labels();
+  if(!fly)document.querySelector(`#list li[data-i="${s.i}"]`)?.scrollIntoView({block:'start'});
+}
+$('list').addEventListener('click',e=>{
+  if(e.target.id==='more'){shown+=40;return list()}
+  const li=e.target.closest('li[data-i]');if(!li)return;const s=shops[li.dataset.i];
+  if(e.target.matches('.name'))pick(s,true);
+  if(e.target.matches('.cp'))navigator.clipboard.writeText(s.a).then(()=>e.target.textContent='已複製',()=>e.target.textContent='無法複製，請手動選取');
+});
+$('cats').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;cats.has(k)?cats.delete(k):cats.add(k);run()});
+$('q').addEventListener('input',()=>run());
+for(const i of['sort','post','view'])$(i).addEventListener('change',()=>run());
+$('city').addEventListener('change',()=>{run();if(hit.length)map.fitBounds(L.latLngBounds((($('city').value&&!$('view').checked)?hit:shops).map(s=>[s.y,s.x])),{padding:[20,20],animate:false})});
+const fit=b=>map.fitBounds(b,{padding:[8,8],animate:false});
+$('all').onclick=()=>fit(TW);$('north').onclick=()=>fit(NORTH);fit(TW);
+map.on('zoomend',()=>{zoomed();marks();document.querySelector('#key span').hidden=map.getZoom()>=12});
+map.on('moveend',()=>{if($('view').checked||$('sort').value==='near')run(true);else labels()});
+const repaint=()=>{paintBase();marks()};
+const themeWatch=new MutationObserver(repaint);themeWatch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',repaint);
+// 位置：一般網站用 GPS 持續更新；被框架封鎖時改成點地圖設定
+const youL=L.layerGroup().addTo(map),framed=self!==top,pol=(document.permissionsPolicy||document.featurePolicy)?.allowsFeature?.('geolocation');
+const GPS=isSecureContext&&'geolocation'in navigator&&pol!==false&&!(framed&&pol===undefined);
+let watch=null,follow=false,placing=false,last=null;
+const say=(t,ctl)=>{$('near').hidden=!t;$('msg').textContent=t;$('ctl').hidden=!ctl};
+const idle=()=>{$('loc').textContent=GPS?'顯示我附近的麵包店':'在地圖上設定我的位置'};
+const zoomFor=()=>({500:16,1000:15,3000:13.5,10000:11.5}[$('rad').value]||13);
+const place=on=>{placing=on;document.body.classList.toggle('placing',on)};
+function drawMe(acc){
+  youL.clearLayers();
+  if(acc>30)L.circle(me,{renderer:cDots,pane:'dots',radius:acc,interactive:false,color:col('ink'),weight:1,fillOpacity:.08}).addTo(youL);
+  L.marker(me,{interactive:false,keyboard:false,zIndexOffset:1000,icon:L.divIcon({className:'you',iconSize:[32,32],html:'你'})}).addTo(youL);
+}
+function setMe(lat,lng,acc,how){
+  const first=!me;me=L.latLng(lat,lng);
+  if(first){$('sort').querySelector('[value=me]').disabled=false;$('sort').value='me';$('city').value='';$('view').checked=false}
+  drawMe(acc);
+  if(follow)map.setView(me,first?zoomFor():map.getZoom(),{animate:false});
+  if(first||!last||map.distance(last,me)>15){last=me;run(!first)}
+  const d=shops.length?Math.min(...shops.map(away)):0;
+  say(d>10000?`這附近還沒有收錄店家，最近的一家在 ${km(d)}外。`:how==='gps'?`正在依你的位置即時更新，誤差約 ${km(acc)}。`:'已依你設定的位置排列。',true);
+  $('loc').textContent=how==='gps'?'停止定位':'清除我的位置';
+}
+function stopMe(){
+  if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;follow=false;place(false);me=last=null;youL.clearLayers();
+  $('sort').querySelector('[value=me]').disabled=true;if($('sort').value==='me'||!$('sort').value)$('sort').value='p';
+  say('');idle();run();
+}
+function byHand(t){place(true);say(t);$('loc').textContent='取消'}
+$('loc').onclick=()=>{
+  if(me||watch!==null||placing)return stopMe();
+  if(!GPS)return byHand(framed?'這個頁面無法使用 GPS。請把地圖放大，再點一下你所在的位置。':'這個瀏覽器無法使用 GPS。請在地圖上點一下你所在的位置。');
+  follow=true;say('正在取得你的位置…');$('loc').textContent='取消定位';
+  watch=navigator.geolocation.watchPosition(p=>setMe(p.coords.latitude,p.coords.longitude,p.coords.accuracy,'gps'),e=>{
+    if(me&&e.code!==1){say('暫時收不到定位訊號，顯示的是上一次的位置。',true);return}
+    if(e.code===1||!me){stopMe();byHand(e.code===1?'沒有取得定位權限。你可以在瀏覽器設定允許定位後再試，或直接在地圖上點你所在的位置。':'目前無法取得位置。你可以直接在地圖上點你所在的位置。')}
+  },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+};
+map.on('click',e=>{if(!placing)return;place(false);follow=true;setMe(e.latlng.lat,e.latlng.lng,0,'hand');follow=false});
+map.on('dragstart',()=>{follow=false});
+$('back').onclick=()=>{if(me){follow=watch!==null;map.setView(me,zoomFor(),{animate:false})}};
+$('rad').onchange=()=>{if(me)map.setView(me,zoomFor(),{animate:false});run()};
+idle();
+const sizeWatch=new ResizeObserver(()=>map.invalidateSize());sizeWatch.observe($('map'));
+const get=async(u,say)=>{const r=await fetch(u);if(!r.ok)throw Error(u);const rd=r.body.getReader(),bs=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;bs.push(value);n+=value.length;if(say)$('wait').textContent=`地圖載入中，已收到 ${Math.round(n/1024)} KB`}return JSON.parse(await new Blob(bs).text())};
+get('shops.json').then(d=>{shops=d;d.forEach((s,i)=>{s.i=i;s.t=(s.n+' '+s.city+s.d+' '+s.a+' '+[...ck(s)].map(k=>CAT[k]).join(' ')).toLowerCase().replace(/臺/g,'台')});$('tot').textContent=d.length;run()}).catch(()=>{$('n').textContent='店家資料載入失敗，請重新整理。'});
+get('rest.json').then(d=>{rest=d;d.forEach(c=>c.g=c[2].map(r=>[dec(r)]));paintBase();labels()}).catch(e=>console.error(e));
+get('basemap.json',true).then(d=>{base=d;d.V=d.rivers.map(dec);d.R=[[],[],[],[]];d.roads.forEach(r=>{r.g=dec(r[2]);d.R[r[0]].push(r.g)});d.L=d.land.flatMap(l=>l[3].map(r=>[dec(r)]));paintBase();labels();$('wait').remove()}).catch(e=>{console.error(e);$('wait').textContent='底圖載入失敗，店家位置與列表仍可使用。'});
+}
+</script>
+</body>
+</html>
