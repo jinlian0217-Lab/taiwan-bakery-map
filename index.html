@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>台灣麵包店地圖</title>
-<meta name="claude:search" content="台灣麵包店互動地圖，已收錄基隆、台北、新北、桃園、新竹，其他縣市以灰色顯示。左側是地圖，旁邊的資訊欄列出地址、分類、Google 地圖連結與網路分享文，可依縣市、歐式、台式、日式、手工酸種等分類搜尋篩選，也能依自己的位置找附近的店。奶油黃搭配深棕色。Bakery map, bread shop finder, store locator.">
+<meta name="claude:search" content="台灣麵包店互動地圖，已收錄基隆、台北、新北、桃園、新竹、台中、彰化、雲林，其他縣市以灰色顯示。左側是地圖，旁邊的資訊欄列出地址、分類、Google 地圖連結與網路分享文，可依縣市、歐式、台式、日式、手工酸種等分類搜尋篩選，也能依自己的位置找附近的店。奶油黃搭配深棕色。Bakery map, bread shop finder, store locator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -74,7 +74,7 @@ summary{cursor:pointer}details p{margin:6px 0}
 </style>
 </head>
 <body>
-<header><h1>台灣麵包店地圖</h1><p>已收錄基隆、台北、新北、桃園、新竹，共 <b id="tot">…</b> 家</p></header>
+<header><h1>台灣麵包店地圖</h1><p>已收錄基隆、台北、新北、桃園、新竹、台中、彰化、雲林，共 <b id="tot">…</b> 家</p></header>
 <main>
 <div id="mapbox"><div id="map" aria-label="麵包店地圖"></div><div id="key"><span><i class="dot"></i>灰色：尚未收錄</span><button id="all">全台灣</button><button id="north">已收錄地區</button></div><div id="wait" role="status">地圖載入中…</div></div>
 <aside>
@@ -82,7 +82,7 @@ summary{cursor:pointer}details p{margin:6px 0}
 <button id="loc">顯示我附近的麵包店</button>
 <div id="near" hidden><p id="msg" role="status"></p><div class="two" id="ctl" hidden><select id="rad" aria-label="附近範圍"><option value="500">500 公尺內</option><option value="1000" selected>1 公里內</option><option value="3000">3 公里內</option><option value="10000">10 公里內</option><option value="0">不限距離</option></select><button id="back">回到我的位置</button></div></div>
 <input type="search" id="q" placeholder="搜尋店名、路名或行政區" aria-label="搜尋店名、路名或行政區">
-<div class="two"><select id="city" aria-label="縣市"><option value="">全部縣市</option><option>基隆市</option><option>台北市</option><option>新北市</option><option>桃園市</option><option>新竹市</option><option>新竹縣</option></select>
+<div class="two"><select id="city" aria-label="縣市"><option value="">全部縣市</option><option>基隆市</option><option>台北市</option><option>新北市</option><option>桃園市</option><option>新竹市</option><option>新竹縣</option><option>台中市</option><option>彰化縣</option><option>雲林縣</option></select>
 <select id="sort" aria-label="排序"><option value="p">有分享文優先</option><option value="near">離地圖中心最近</option><option value="me" disabled>離我最近</option></select></div>
 <input type="search" id="kw" placeholder="搜尋麵包，例如 肉桂、肉鬆" aria-label="搜尋麵包品項" enterkeyhint="search">
 <div id="cats" role="group" aria-label="分類"></div>
@@ -105,8 +105,8 @@ summary{cursor:pointer}details p{margin:6px 0}
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const CAT={e:'歐式',t:'台式',j:'日式',h:'手工／酸種',c:'蛋糕西點',u:'未分類'};
 const col=k=>{const s=document.createElement('i');s.style.color=`var(--${k})`;document.body.append(s);const c=getComputedStyle(s).color;s.remove();return c};
-const TW=[[21.85,119.3],[25.4,122.1]],NORTH=[[24.55,120.88],[25.32,122.02]];
-const DONE=[['基隆市',25.12,121.71],['台北市',25.09,121.56],['新北市',24.93,121.66],['桃園市',24.88,121.22],['新竹',24.68,121.13]];
+const TW=[[21.85,119.3],[25.4,122.1]],NORTH=[[23.48,120.02],[25.32,122.02]];
+const DONE=[['基隆市',25.12,121.71],['台北市',25.09,121.56],['新北市',24.93,121.66],['桃園市',24.88,121.22],['新竹',24.68,121.13],['台中市',24.23,120.85],['彰化縣',23.98,120.46],['雲林縣',23.69,120.36]];
 let me=null,shops=[],base=null,rest=[],far=null,hit=[],shown=40,sel=null,cats=new Set(),layers=[];
 const map=L.map('map',{preferCanvas:true,zoomControl:false,minZoom:6,zoomSnap:.25,maxZoom:18}).setView([23.75,120.95],7.5);
 L.control.zoom({zoomInTitle:'放大',zoomOutTitle:'縮小'}).addTo(map);
@@ -265,10 +265,13 @@ $('back').onclick=()=>{if(me){follow=watch!==null;map.setView(me,zoomFor(),{anim
 $('rad').onchange=()=>{if(me)map.setView(me,zoomFor(),{animate:false});run()};
 idle();
 const sizeWatch=new ResizeObserver(()=>map.invalidateSize());sizeWatch.observe($('map'));
-const get=async(u,say)=>{const r=await fetch(u);if(!r.ok)throw Error(u);const rd=r.body.getReader(),bs=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;bs.push(value);n+=value.length;if(say)$('wait').textContent=`地圖載入中，已收到 ${Math.round(n/1024)} KB`}return JSON.parse(await new Blob(bs).text())};
+let got=0;const get=async(u,say)=>{const r=await fetch(u);if(!r.ok)throw Error(u);const rd=r.body.getReader(),bs=[];for(;;){const{done,value}=await rd.read();if(done)break;bs.push(value);if(say){got+=value.length;$('wait').textContent=`地圖載入中，已收到 ${Math.round(got/1024)} KB`}}return JSON.parse(await new Blob(bs).text())};
 get('shops.json').then(d=>{shops=d;d.forEach((s,i)=>{s.i=i;s.b=norm(s.n+' '+(s.m||[]).join(' '));s.t=(s.n+' '+s.city+s.d+' '+s.a+' '+[...ck(s)].map(k=>CAT[k]).join(' ')).toLowerCase().replace(/臺/g,'台')});$('tot').textContent=d.length;run()}).catch(()=>{$('n').textContent='店家資料載入失敗，請重新整理。'});
 get('rest.json').then(d=>{rest=d;d.forEach(c=>c.g=c[2].map(r=>[dec(r)]));paintBase();labels()}).catch(e=>console.error(e));
-get('basemap.json',true).then(d=>{base=d;d.V=d.rivers.map(dec);d.R=[[],[],[],[]];d.roads.forEach(r=>{r.g=dec(r[2]);d.R[r[0]].push(r.g)});d.L=d.land.flatMap(l=>l[3].map(r=>[dec(r)]));paintBase();labels();$('wait').remove()}).catch(e=>{console.error(e);$('wait').textContent='底圖載入失敗，店家位置與列表仍可使用。'});
+// 底圖分北部與中部兩個檔，哪個先到就先畫
+const addBase=d=>{d.V=d.rivers.map(dec);d.R=[[],[],[],[]];d.roads.forEach(r=>{r.g=dec(r[2]);d.R[r[0]].push(r.g)});d.L=d.land.flatMap(l=>l[3].map(r=>[dec(r)]));
+  if(base){for(const k of['land','roads','rivers','stations','V','L'])base[k]=base[k].concat(d[k]);base.R=base.R.map((r,i)=>r.concat(d.R[i]))}else base=d;paintBase();labels()};
+Promise.allSettled(['basemap.json','basemap-c.json'].map(u=>get(u,true).then(addBase))).then(a=>{const bad=a.filter(x=>x.reason);if(!bad.length)return $('wait').remove();bad.forEach(x=>console.error(x.reason));$('wait').textContent=(bad.length>1?'底圖':'部分底圖')+'載入失敗，店家位置與列表仍可使用。'});
 }
 </script>
 </body>
