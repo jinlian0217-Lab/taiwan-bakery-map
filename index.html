@@ -38,7 +38,8 @@ i.dot{width:11px;height:11px;border-radius:50%;flex:none;display:inline-block}
 .chk label{display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}
 .chk input{width:18px;height:18px;accent-color:var(--red)}
 :focus-visible{outline:3px solid var(--red);outline-offset:1px}
-#n{font-size:14px;color:var(--dim)}
+#n{font-size:14px;color:var(--dim)}#gm{font-size:14px;padding:4px 0}
+.items{margin:4px 0 0;font-size:14px;line-height:1.6}mark{background:var(--top);color:inherit;border-radius:4px;padding:1px 4px;font-weight:700}
 #list{overflow-y:auto;flex:1;margin:0;padding:0;list-style:none;overscroll-behavior:contain}
 #list>li{padding:14px 16px;border-bottom:1px solid var(--line)}
 #list>li.on{background:var(--soft)}
@@ -83,9 +84,10 @@ summary{cursor:pointer}details p{margin:6px 0}
 <input type="search" id="q" placeholder="搜尋店名、路名或行政區" aria-label="搜尋店名、路名或行政區">
 <div class="two"><select id="city" aria-label="縣市"><option value="">全部縣市</option><option>基隆市</option><option>台北市</option><option>新北市</option><option>桃園市</option><option>新竹市</option><option>新竹縣</option></select>
 <select id="sort" aria-label="排序"><option value="p">有分享文優先</option><option value="near">離地圖中心最近</option><option value="me" disabled>離我最近</option></select></div>
+<input type="search" id="kw" placeholder="搜尋麵包，例如 肉桂、肉鬆" aria-label="搜尋麵包品項" enterkeyhint="search">
 <div id="cats" role="group" aria-label="分類"></div>
 <div class="chk"><label><input type="checkbox" id="post">有分享文</label><label><input type="checkbox" id="view">只列地圖範圍內</label></div>
-<div id="n" aria-live="polite"></div>
+<div id="n" aria-live="polite"></div><a id="gm" target="_blank" rel="noopener" hidden></a>
 </div>
 <ul id="list"></ul>
 <details><summary>資料來源與限制</summary>
@@ -93,6 +95,7 @@ summary{cursor:pointer}details p{margin:6px 0}
 <p>灰色縣市尚未收錄店家，不代表當地沒有麵包店。東沙與南沙未畫出。</p>
 <p>底圖與多數店家來自 © OpenStreetMap 貢獻者（ODbL 授權），部分缺少地址，也可能已經歇業，出發前請先確認。</p>
 <p>你的位置只在這個瀏覽器裡用來計算距離，不會儲存或傳送。距離是直線距離，實際路程會比較長。</p>
+<p>麵包品項是從分享文整理的，只有部分店家有資料。實際販售的品項會隨分店和日期改變，想確定請先問店家。</p>
 <p>分類依分享文內容或店名推定，看不出來的列為未分類。一家店可以有兩種分類。</p></details>
 </aside>
 </main>
@@ -113,9 +116,14 @@ const cBase=L.canvas({pane:'base',padding:.3}),cDots=L.canvas({pane:'dots',paddi
 const labs=L.layerGroup().addTo(map),dots=L.layerGroup().addTo(map);
 $('cats').innerHTML=Object.entries(CAT).map(([k,v])=>`<button id="cat-${k}" data-k="${k}" aria-pressed="false"><i class="dot" style="background:var(--${k})"></i>${v}</button>`).join('');
 const KEY='bakery-map-public';
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({q:$('q').value,city:$('city').value,sort:$('sort').value,cats:[...cats],post:$('post').checked,view:$('view').checked}))}catch{}};
-try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k of['q','city','sort'])if(s[k])$(k).value=s[k];if($('sort').selectedOptions[0]?.disabled||!$('sort').value)$('sort').value='p';for(const k of['post','view'])$(k).checked=!!s[k];cats=new Set((s.cats||[]).filter(k=>CAT[k]))}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({q:$('q').value,kw:$('kw').value,city:$('city').value,sort:$('sort').value,cats:[...cats],post:$('post').checked,view:$('view').checked}))}catch{}};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k of['q','kw','city','sort'])if(s[k])$(k).value=s[k];if($('sort').selectedOptions[0]?.disabled||!$('sort').value)$('sort').value='p';for(const k of['post','view'])$(k).checked=!!s[k];cats=new Set((s.cats||[]).filter(k=>CAT[k]))}catch{}
 const ck=s=>s.c||'u';
+// 麵包品項：把同義寫法統一後再比對，多個關鍵字符合一個就列出
+const SAME=[[/臺/g,'台'],[/土司/g,'吐司'],[/波蘿|菠羅|波羅(?=油|麵包)/g,'菠蘿'],[/卷/g,'捲'],[/塩/g,'鹽'],[/起士|芝士|乳酪|奶酪|cheese/g,'起司'],[/芋[泥頭]/g,'芋'],[/長棍|baguette/g,'法棍'],[/croissant/g,'可頌'],[/bagel/g,'貝果'],[/cinnamon/g,'肉桂'],[/青蔥|蔥花/g,'蔥'],[/大蒜|蒜味|蒜香/g,'蒜']];
+const norm=t=>SAME.reduce((a,[p,b])=>a.replace(p,b),t.toLowerCase());
+const words=()=>$('kw').value.split(/[\s,，、/]+/).filter(Boolean);
+const keys=()=>words().map(w=>norm(w).replace(/(.)麵包$/,'$1'));
 const dec=a=>{const o=[];let y=0,x=0;for(let i=0;i<a.length;i+=2){y+=a[i];x+=a[i+1];o.push([y/1e5,x/1e5])}return o};
 function paintBase(){
   layers.forEach(l=>l.remove());layers=[];far?.remove();
@@ -159,6 +167,7 @@ function row(s){
 ${me?`<div class="far-me">距離你約 ${km(away(s))}</div>`:''}
 <p class="addr">${s.a?esc(s.a):esc(s.city+s.d)+'（地址待補）'}</p>
 <div class="tags">${[...ck(s)].map(k=>`<span><i class="dot" style="background:var(--${k})"></i>${CAT[k]}</span>`).join('')}${s.w?`<span>${esc(s.w)}</span>`:''}</div>
+${s.m?`<p class="items">提到的麵包：${s.m.map(m=>keys().some(w=>norm(m).includes(w))?`<mark>${esc(m)}</mark>`:esc(m)).join('、')}</p>`:''}
 ${s.p?`<ul class="posts">${s.p.map(p=>`<li><a href="${esc(p[1])}" target="_blank" rel="noopener">${esc(p[0])}</a><small>${esc(p[2])}${p[3]?'，'+esc(p[3].replace('-',' 年 ').replace(/ 0/,' '))+' 月':''}</small></li>`).join('')}</ul>`:''}
 <div class="act"><a href="${g}" target="_blank" rel="noopener">在 Google 地圖開啟</a>${me?`<a href="https://www.google.com/maps/dir/?api=1&destination=${s.y},${s.x}" target="_blank" rel="noopener">規劃路線</a>`:''}<a href="${f}" target="_blank" rel="noopener">搜尋${s.p?'更多':''}食記</a>${s.a?'<button class="cp">複製地址</button>':''}</div></li>`;
 }
@@ -166,11 +175,22 @@ const km=m=>m<1000?`${Math.max(10,Math.round(m/10)*10)} 公尺`:`${(m/1000).toFi
 const away=s=>map.distance([s.y,s.x],me);
 function list(){
   $('n').textContent=`符合 ${hit.length} 家，其中 ${hit.filter(s=>s.p).length} 家有分享文`;
-  $('list').innerHTML=hit.slice(0,shown).map(row).join('')+(hit.length>shown?'<li style="padding:0;border:0"><button id="more">再顯示 40 家</button></li>':'')+(hit.length?'':`<li>${me&&+$('rad').value?'這個範圍內沒有符合的店家。試著放大範圍，或取消一個分類。':'沒有符合的店家。試著取消一個分類，或把地圖拉遠一點。'}</li>`);
+  const W=words(),R=me&&+$('rad').value;
+  $('gm').hidden=!W.length;
+  let none=R?'這個範圍內沒有符合的店家。試著放大範圍，或取消一個分類。':'沒有符合的店家。試著取消一個分類，或把地圖拉遠一點。';
+  if(W.length){
+    const t=W.join('、');
+    $('n').textContent=`${hit.length} 家的店名或分享文提到「${t}」。其他店也可能有賣，只是還沒有資料。`;
+    $('gm').textContent=`到 Google 地圖找更多「${t}」麵包店`;$('gm').href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(W.join(' ')+' 麵包店 '+$('city').value);
+    none=`這裡的資料還沒有店家提到「${esc(t)}」。可以換個說法，或用上面的 Google 地圖連結找找看。`;
+    if(!hit.length){const K=keys(),all=shops.filter(s=>K.some(w=>s.b.includes(w)));
+      if(all.length){const c=me&&all.reduce((a,b)=>away(a)<away(b)?a:b);none=(c?`目前的條件下沒有。最近一家提到「${esc(t)}」的是${esc(c.n)}，約 ${km(away(c))}。`:`目前的條件下沒有，但全部資料裡有 ${all.length} 家提到「${esc(t)}」。`)+'<br><button id="wide" style="margin-top:8px">顯示全部符合的店</button>'}}
+  }
+  $('list').innerHTML=hit.slice(0,shown).map(row).join('')+(hit.length>shown?'<li style="padding:0;border:0"><button id="more">再顯示 40 家</button></li>':'')+(hit.length?'':`<li>${none}</li>`);
 }
 function run(keep){
-  const q=$('q').value.trim().toLowerCase().replace(/臺/g,'台').split(/\s+/),c=$('city').value,b=map.getBounds(),o=map.getCenter(),s0=$('sort').value,R=me?+$('rad').value:0;
-  hit=shops.filter(s=>(!c||s.city===c)&&(!cats.size||[...ck(s)].some(k=>cats.has(k)))&&(!$('post').checked||s.p)&&(!$('view').checked||b.contains([s.y,s.x]))&&(!R||away(s)<=R)&&q.every(w=>s.t.includes(w)));
+  const K=keys(),q=$('q').value.trim().toLowerCase().replace(/臺/g,'台').split(/\s+/),c=$('city').value,b=map.getBounds(),o=map.getCenter(),s0=$('sort').value,R=me?+$('rad').value:0;
+  hit=shops.filter(s=>(!c||s.city===c)&&(!cats.size||[...ck(s)].some(k=>cats.has(k)))&&(!$('post').checked||s.p)&&(!$('view').checked||b.contains([s.y,s.x]))&&(!R||away(s)<=R)&&(!K.length||K.some(w=>s.b.includes(w)))&&q.every(w=>s.t.includes(w)));
   const d=s=>(s.y-o.lat)**2+((s.x-o.lng)*.9)**2;
   hit.sort(s0==='me'&&me?(a,b)=>away(a)-away(b):s0==='near'?(a,b)=>d(a)-d(b):(a,b)=>(b.p?.length||0)-(a.p?.length||0));
   if(!keep)shown=40;
@@ -185,12 +205,13 @@ function pick(s,fly){
 }
 $('list').addEventListener('click',e=>{
   if(e.target.id==='more'){shown+=40;return list()}
+  if(e.target.id==='wide'){$('q').value='';$('city').value='';$('rad').value='0';cats.clear();document.querySelectorAll('.chk input').forEach(c=>c.checked=false);run();if(hit.length)map.fitBounds(L.latLngBounds(hit.map(s=>[s.y,s.x]).concat(me?[me]:[])),{padding:[30,30],maxZoom:15,animate:false});return}
   const li=e.target.closest('li[data-i]');if(!li)return;const s=shops[li.dataset.i];
   if(e.target.matches('.name'))pick(s,true);
   if(e.target.matches('.cp'))navigator.clipboard.writeText(s.a).then(()=>e.target.textContent='已複製',()=>e.target.textContent='無法複製，請手動選取');
 });
 $('cats').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;cats.has(k)?cats.delete(k):cats.add(k);run()});
-$('q').addEventListener('input',()=>run());
+for(const i of['q','kw'])$(i).addEventListener('input',()=>run());
 for(const i of['sort','post','view'])$(i).addEventListener('change',()=>run());
 $('city').addEventListener('change',()=>{run();if(hit.length)map.fitBounds(L.latLngBounds((($('city').value&&!$('view').checked)?hit:shops).map(s=>[s.y,s.x])),{padding:[20,20],animate:false})});
 const fit=b=>map.fitBounds(b,{padding:[8,8],animate:false});
@@ -245,7 +266,7 @@ $('rad').onchange=()=>{if(me)map.setView(me,zoomFor(),{animate:false});run()};
 idle();
 const sizeWatch=new ResizeObserver(()=>map.invalidateSize());sizeWatch.observe($('map'));
 const get=async(u,say)=>{const r=await fetch(u);if(!r.ok)throw Error(u);const rd=r.body.getReader(),bs=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;bs.push(value);n+=value.length;if(say)$('wait').textContent=`地圖載入中，已收到 ${Math.round(n/1024)} KB`}return JSON.parse(await new Blob(bs).text())};
-get('shops.json').then(d=>{shops=d;d.forEach((s,i)=>{s.i=i;s.t=(s.n+' '+s.city+s.d+' '+s.a+' '+[...ck(s)].map(k=>CAT[k]).join(' ')).toLowerCase().replace(/臺/g,'台')});$('tot').textContent=d.length;run()}).catch(()=>{$('n').textContent='店家資料載入失敗，請重新整理。'});
+get('shops.json').then(d=>{shops=d;d.forEach((s,i)=>{s.i=i;s.b=norm(s.n+' '+(s.m||[]).join(' '));s.t=(s.n+' '+s.city+s.d+' '+s.a+' '+[...ck(s)].map(k=>CAT[k]).join(' ')).toLowerCase().replace(/臺/g,'台')});$('tot').textContent=d.length;run()}).catch(()=>{$('n').textContent='店家資料載入失敗，請重新整理。'});
 get('rest.json').then(d=>{rest=d;d.forEach(c=>c.g=c[2].map(r=>[dec(r)]));paintBase();labels()}).catch(e=>console.error(e));
 get('basemap.json',true).then(d=>{base=d;d.V=d.rivers.map(dec);d.R=[[],[],[],[]];d.roads.forEach(r=>{r.g=dec(r[2]);d.R[r[0]].push(r.g)});d.L=d.land.flatMap(l=>l[3].map(r=>[dec(r)]));paintBase();labels();$('wait').remove()}).catch(e=>{console.error(e);$('wait').textContent='底圖載入失敗，店家位置與列表仍可使用。'});
 }
